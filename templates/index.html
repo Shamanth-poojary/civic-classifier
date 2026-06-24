@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CivicFlow | AI Department Classifier</title>
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚖️</text></svg>">
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="logo-section">
+                <div class="logo-icon">CF</div>
+                <div>
+                    <h1 class="logo-text">CivicFlow</h1>
+                </div>
+                <span class="logo-badge">Classifier v1.0</span>
+            </div>
+            <div>
+                {% if models_ready %}
+                    <span style="color: #10b981; font-size: 0.85rem; display: flex; align-items: center; gap: 0.4rem; font-weight: 500;">
+                        <span style="display:inline-block; width: 8px; height: 8px; background: #10b981; border-radius: 50%;"></span>
+                        Model Loaded & Ready
+                    </span>
+                {% else %}
+                    <span style="color: #ef4444; font-size: 0.85rem; display: flex; align-items: center; gap: 0.4rem; font-weight: 500;">
+                        <span style="display:inline-block; width: 8px; height: 8px; background: #ef4444; border-radius: 50%;"></span>
+                        Models Offline
+                    </span>
+                {% endif %}
+            </div>
+        </header>
+
+        <!-- Main Dashboard Grid -->
+        <div class="dashboard-grid">
+            
+            <!-- Left Panel: Input -->
+            <div class="glass-card">
+                <h2 class="card-title">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                    File a New Complaint
+                </h2>
+                
+                <div class="input-group">
+                    <label for="complaintText" class="input-label">Describe the civic issue in detail:</label>
+                    <div class="textarea-wrapper">
+                        <textarea id="complaintText" class="complaint-input" placeholder="Type complaint here (e.g. There is a deep pothole in the road near the library...)"></textarea>
+                    </div>
+                </div>
+
+                <!-- Examples Section -->
+                <div class="examples-section">
+                    <h3 class="examples-title">Quick Test Templates (Click to test):</h3>
+                    <div class="chips-container">
+                        <div class="chip" data-text="There are deep potholes and broken asphalt on the main avenue.">
+                            🛣️ Roads Issue
+                        </div>
+                        <div class="chip" data-text="A water supply pipe burst near the park and is wasting clean drinking water.">
+                            💧 Water Leakage
+                        </div>
+                        <div class="chip" data-text="The street lights are flickering and causing complete darkness on the corner.">
+                            💡 Electricity / Power
+                        </div>
+                        <div class="chip" data-text="Garbage bins are overflowing and no one has collected waste in a week.">
+                            🚮 Sanitation & Waste
+                        </div>
+                        <div class="chip" data-text="A heavy truck is double parked at the intersection, causing a massive gridlock.">
+                            🚦 Traffic Congestion
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form Action Buttons -->
+                <div class="actions-container">
+                    <button id="btnPredict" class="btn btn-primary" onclick="predictDepartment()">
+                        <span class="spinner" id="btnSpinner"></span>
+                        <span id="btnText">Classify Complaint</span>
+                    </button>
+                    <button class="btn btn-secondary" onclick="clearInput()">Clear</button>
+                </div>
+            </div>
+
+            <!-- Right Panel: Results -->
+            <div class="glass-card" style="display: flex; flex-direction: column;">
+                <h2 class="card-title">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                    Analysis & Routing
+                </h2>
+
+                <!-- Placeholder when no result -->
+                <div id="resultPlaceholder" class="result-placeholder">
+                    <div class="placeholder-icon">⚖️</div>
+                    <p>Enter a civic complaint description on the left and submit it to see the predicted department routing.</p>
+                </div>
+
+                <!-- Active Result Display -->
+                <div id="resultDisplay" class="prediction-result-display">
+                    <div class="predicted-header">
+                        <span id="deptBadge" class="predicted-dept-badge">Roads</span>
+                        <div id="deptName" class="predicted-dept-name">Roads</div>
+                        <div class="predicted-confidence-label">
+                            Routing Confidence: <span id="confidenceValue" class="confidence-percentage">92%</span>
+                        </div>
+                    </div>
+
+                    <h3 class="breakdown-title">Probability Breakdown:</h3>
+                    <div class="breakdown-list" id="breakdownList">
+                        <!-- Filled dynamically by JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Section: Technical Details -->
+            <div class="glass-card info-card">
+                <h2 class="card-title">
+                    <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    How the Classifier Works (NLP Pipeline)
+                </h2>
+                
+                <div class="info-grid">
+                    <div class="info-item">
+                        <h3 class="info-item-title">1. Text Preprocessing</h3>
+                        <p class="info-item-text">
+                            Raw inputs are normalized. The script converts all text to lowercase, strips out symbols/punctuation, and removes trailing spaces. This reduces noise so the model focuses strictly on core word tokens.
+                        </p>
+                    </div>
+                    
+                    <div class="info-item">
+                        <h3 class="info-item-title">2. TF-IDF Vectorization</h3>
+                        <p class="info-item-text">
+                            <strong>Term Frequency-Inverse Document Frequency (TF-IDF)</strong> represents complaints numerically. It measures how unique a word is to a specific department (like "pothole" for Roads or "leakage" for Water) compared to common words (like "the", "near").
+                        </p>
+                    </div>
+
+                    <div class="info-item">
+                        <h3 class="info-item-title">3. Logistic Regression</h3>
+                        <p class="info-item-text">
+                            A fast, supervised linear classification model. It calculates the logistic probability curves for each of the 5 categories based on vocabulary weights. The category with the highest final probability is chosen for routing.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Footer -->
+        <footer>
+            CivicFlow © 2026 - Designed for Automatic Public Service Routing
+        </footer>
+    </div>
+
+    <!-- JavaScript logic -->
+    <script>
+        // Set up click listeners for example chips
+        document.querySelectorAll('.chip').forEach(chip => {
+            chip.addEventListener('click', function() {
+                const text = this.getAttribute('data-text');
+                document.getElementById('complaintText').value = text;
+                predictDepartment();
+            });
+        });
+
+        function clearInput() {
+            document.getElementById('complaintText').value = '';
+            document.getElementById('resultPlaceholder').style.display = 'flex';
+            document.getElementById('resultDisplay').style.display = 'none';
+        }
+
+        async function predictDepartment() {
+            const complaintText = document.getElementById('complaintText').value.trim();
+            if (!complaintText) {
+                alert("Please enter a complaint description first!");
+                return;
+            }
+
+            // UI Loading state
+            const btn = document.getElementById('btnPredict');
+            const spinner = document.getElementById('btnSpinner');
+            const btnText = document.getElementById('btnText');
+            
+            btn.disabled = true;
+            spinner.style.display = 'inline-block';
+            btnText.textContent = 'Processing Text...';
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ complaint: complaintText })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.status === 'success') {
+                    displayResult(data);
+                } else {
+                    alert(data.error || "An error occurred during prediction.");
+                }
+            } catch (error) {
+                console.error("Error connecting to server:", error);
+                alert("Error connecting to the backend server. Make sure Flask is running!");
+            } finally {
+                // Restore Button State
+                btn.disabled = false;
+                spinner.style.display = 'none';
+                btnText.textContent = 'Classify Complaint';
+            }
+        }
+
+        function displayResult(data) {
+            // Hide placeholder & Show result container
+            document.getElementById('resultPlaceholder').style.display = 'none';
+            const displayDiv = document.getElementById('resultDisplay');
+            displayDiv.style.display = 'block';
+
+            // Icons dictionary
+            const deptIcons = {
+                "Roads": "🛣️",
+                "Water": "💧",
+                "Electricity": "💡",
+                "Sanitation": "🚮",
+                "Traffic": "🚦"
+            };
+
+            const icon = deptIcons[data.prediction] || "⚙️";
+
+            // Update badge & name
+            const badge = document.getElementById('deptBadge');
+            const nameDiv = document.getElementById('deptName');
+            const confidenceSpan = document.getElementById('confidenceValue');
+
+            nameDiv.innerHTML = `${icon} ${data.prediction} Department`;
+            badge.textContent = data.prediction;
+            confidenceSpan.textContent = `${(data.confidence * 100).toFixed(1)}%`;
+
+            // Reset class list on badge
+            badge.className = 'predicted-dept-badge';
+            badge.classList.add(`badge-${data.prediction.toLowerCase()}`);
+
+            // Build confidence bar charts
+            const breakdownList = document.getElementById('breakdownList');
+            breakdownList.innerHTML = ''; // Clear previous
+
+            for (const [dept, prob] of Object.entries(data.all_probabilities)) {
+                const percentage = (prob * 100).toFixed(1);
+                
+                const itemHtml = `
+                    <div class="breakdown-item">
+                        <div class="breakdown-item-header">
+                            <span class="breakdown-item-name">
+                                ${deptIcons[dept] || "⚙️"} ${dept}
+                            </span>
+                            <span class="breakdown-item-value">${percentage}%</span>
+                        </div>
+                        <div class="progress-bar-container">
+                            <div class="progress-bar-fill fill-${dept.toLowerCase()}" style="width: 0%"></div>
+                        </div>
+                    </div>
+                `;
+                
+                breakdownList.insertAdjacentHTML('beforeend', itemHtml);
+            }
+
+            // Animate progress bars 
+            setTimeout(() => {
+                const fills = breakdownList.querySelectorAll('.progress-bar-fill');
+                let idx = 0;
+                for (const [dept, prob] of Object.entries(data.all_probabilities)) {
+                    if (fills[idx]) {
+                        fills[idx].style.width = `${(prob * 100).toFixed(1)}%`;
+                    }
+                    idx++;
+                }
+            }, 50);
+        }
+    </script>
+</body>
+</html>
